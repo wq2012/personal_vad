@@ -1,0 +1,69 @@
+cff-version: 1.2.0
+message: If you use this Personal VAD implementation or pretrained checkpoints in your research, please
+  cite the following papers.
+title: 'Personal VAD: Speaker-Conditioned Voice Activity Detection (1.0 and 2.0)'
+version: 0.2.1
+license: Apache-2.0
+repository-code: https://github.com/wq2012/personal_vad
+url: https://arxiv.org/abs/1908.04284
+authors:
+- &id001
+  family-names: Wang
+  given-names: Quan
+  email: quanw@google.com
+  orcid: https://orcid.org/0000-0001-5483-0243
+keywords:
+- personal VAD
+- voice activity detection
+- speaker recognition
+- speech processing
+preferred-citation:
+  type: conference-paper
+  title: 'Personal VAD: Speaker-Conditioned Voice Activity Detection'
+  authors:
+  - family-names: Ding
+    given-names: Shaojin
+  - *id001
+  - family-names: Chang
+    given-names: Shuo-yiin
+  - family-names: Wan
+    given-names: Li
+  - family-names: Lopez Moreno
+    given-names: Ignacio
+  collection-title: 'Proc. Odyssey: The Speaker and Language Recognition Workshop'
+  start: 433
+  end: 439
+  year: 2020
+  url: https://arxiv.org/abs/1908.04284
+  identifiers:
+  - type: other
+    value: arXiv:1908.04284
+    description: arXiv e-print
+references:
+- type: conference-paper
+  title: 'Personal VAD 2.0: Optimizing Personal Voice Activity Detection for On-Device Speech Recognition'
+  authors:
+  - family-names: Ding
+    given-names: Shaojin
+  - family-names: Rikhye
+    given-names: Rajeev
+  - family-names: Liang
+    given-names: Qiao
+  - family-names: He
+    given-names: Yanzhang
+  - *id001
+  - family-names: Narayanan
+    given-names: Arun
+  - family-names: O'Malley
+    given-names: Tom
+  - family-names: McGraw
+    given-names: Ian
+  collection-title: Proc. Interspeech 2022
+  start: 3744
+  end: 3748
+  year: 2022
+  url: https://arxiv.org/abs/2204.03793
+  identifiers:
+  - type: other
+    value: arXiv:2204.03793
+    description: arXiv e-print
