@@ -375,10 +375,23 @@ class PersonalVadModel(tf.keras.Model):
       return logits, None, None
 
     x = self._prepare_backbone_input(features, spk_emb, cos_score)
-    assert self.input_proj is not None
-    x = self.input_proj(x)
-    for block in self.conformer_blocks:
-      x = block(x, training=training)
+    if self.config.backbone == configs.BackboneType.LSTM_V1:
+      for lstm in self.lstm_layers:
+        x, _, _ = lstm(x, training=training)
+      assert self.post_fc is not None
+      x = self.post_fc(x)
+    elif self.config.backbone == configs.BackboneType.LSTM_V2:
+      assert self.input_proj is not None
+      x = self.input_proj(x)
+      for lstm, norm in zip(self.lstm_layers, self.lstm_norms):
+        x, _, _ = lstm(x, training=training)
+        if norm is not None:
+          x = norm(x)
+    elif self.config.backbone == configs.BackboneType.CONFORMER:
+      assert self.input_proj is not None
+      x = self.input_proj(x)
+      for block in self.conformer_blocks:
+        x = block(x, training=training)
 
     if spk_emb is None:
       raise ValueError("speaker_embedding is required for Pre-Net modes.")

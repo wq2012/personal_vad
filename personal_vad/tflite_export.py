@@ -336,6 +336,89 @@ class TFLitePersonalVadRunner:
       self._pending_cos = []
     return frame_out
 
+  def _predict_stateful_block(
+      self,
+      features: np.ndarray,
+      speaker_embedding: Optional[np.ndarray] = None,
+      cosine_arr: Optional[np.ndarray] = None,
+  ) -> np.ndarray:
+    """Runs stateful streaming over `[N, D]` while preserving partial chunks."""
+    num_frames = features.shape[0]
+    outputs: list[np.ndarray] = []
+    pos = 0
+
+    while pos < num_frames:
+      if not self._pending_features and (
+          num_frames - pos >= self.chunk_length
+      ):
+        end = pos + self.chunk_length
+        chunk = features[pos:end]
+        cos_chunk = (
+            cosine_arr[pos:end].reshape(self.chunk_length, 1)
+            if cosine_arr is not None
+            else None
+        )
+        base = (
+            self._base_state.copy()
+            if self._base_state is not None
+            else self._state
+        )
+        chunk_out = self.predict_chunk(
+            chunk,
+            speaker_embedding=speaker_embedding,
+            cosine_chunk=cos_chunk,
+            state=base,
+        )
+        if self._state is not None:
+          self._base_state = self._state.copy()
+        outputs.append(chunk_out)
+        pos = end
+        continue
+
+      space = self.chunk_length - len(self._pending_features)
+      take = min(space, num_frames - pos)
+      prev_len = len(self._pending_features)
+      for offset in range(take):
+        self._pending_features.append(features[pos + offset])
+        if cosine_arr is not None:
+          self._pending_cos.append(float(cosine_arr[pos + offset]))
+        elif self._cosine_idx is not None:
+          raise ValueError("TFLite model requires cosine_score input.")
+
+      cur_len = len(self._pending_features)
+      chunk = np.zeros(
+          (self.chunk_length, self.feature_dim), dtype=np.float32
+      )
+      chunk[:cur_len] = np.stack(self._pending_features, axis=0)
+      cos_chunk = None
+      if self._cosine_idx is not None:
+        cos_chunk = np.zeros((self.chunk_length, 1), dtype=np.float32)
+        cos_chunk[:cur_len, 0] = np.asarray(
+            self._pending_cos, dtype=np.float32
+        )
+
+      base = (
+          self._base_state.copy()
+          if self._base_state is not None
+          else self._state
+      )
+      chunk_out = self.predict_chunk(
+          chunk,
+          speaker_embedding=speaker_embedding,
+          cosine_chunk=cos_chunk,
+          state=base,
+      )
+      outputs.append(chunk_out[prev_len:cur_len].copy())
+
+      if cur_len == self.chunk_length:
+        if self._state is not None:
+          self._base_state = self._state.copy()
+        self._pending_features = []
+        self._pending_cos = []
+      pos += take
+
+    return np.concatenate(outputs, axis=0)
+
   def predict(
       self,
       features: np.ndarray,
@@ -349,7 +432,8 @@ class TFLitePersonalVadRunner:
 
     Initializes streaming state to zeros (when `reset_state=True`), evaluates
     chunk by chunk while carrying recurrent/Conformer state across chunk
-    boundaries, and trims the final chunk's padding back to `num_frames`.
+    boundaries (including across repeated `reset_state=False` calls of
+    arbitrary length), and trims the final chunk's padding back to `num_frames`.
 
     Args:
       features: Float32 array of shape `[num_frames, feature_dim]`.
@@ -378,6 +462,12 @@ class TFLitePersonalVadRunner:
     if reset_state:
       self.reset_state()
 
+    cos_arr = (
+        np.asarray(cosine_score, dtype=np.float32).reshape(-1)
+        if cosine_score is not None
+        else None
+    )
+
     if not stateful:
       step = (
           int(chunk_size)
@@ -394,9 +484,8 @@ class TFLitePersonalVadRunner:
         if pad_len > 0:
           chunk = np.pad(chunk, ((0, pad_len), (0, 0)), mode="constant")
         cos_chunk = None
-        if cosine_score is not None:
-          cos_arr = np.asarray(cosine_score, dtype=np.float32).reshape(-1, 1)
-          cos_chunk = cos_arr[start:end]
+        if cos_arr is not None:
+          cos_chunk = cos_arr[start:end].reshape(-1, 1)
           if pad_len > 0:
             cos_chunk = np.pad(
                 cos_chunk, ((0, pad_len), (0, 0)), mode="constant"
@@ -407,56 +496,20 @@ class TFLitePersonalVadRunner:
         outputs.append(chunk_out[: end - start])
       return np.concatenate(outputs, axis=0)
 
-    if (
-        chunk_size is not None
-        and chunk_size != self.chunk_length
-        and chunk_size > 0
-    ):
-      cos_arr = (
-          np.asarray(cosine_score, dtype=np.float32).reshape(-1)
-          if cosine_score is not None
-          else None
-      )
-      frame_outputs = []
-      for t in range(num_frames):
-        c_t = cos_arr[t] if cos_arr is not None else None
-        frame_outputs.append(
-            self.step_frame(
-                features[t],
+    if chunk_size is not None and chunk_size > 0:
+      outputs = []
+      for start in range(0, num_frames, chunk_size):
+        end = min(start + chunk_size, num_frames)
+        c_slice = cos_arr[start:end] if cos_arr is not None else None
+        outputs.append(
+            self._predict_stateful_block(
+                features[start:end],
                 speaker_embedding=speaker_embedding,
-                cosine_score=c_t,
+                cosine_arr=c_slice,
             )
         )
-      return np.stack(frame_outputs, axis=0)
+      return np.concatenate(outputs, axis=0)
 
-    outputs = []
-    for start in range(0, num_frames, self.chunk_length):
-      end = min(start + self.chunk_length, num_frames)
-      chunk = features[start:end]
-      pad_len = self.chunk_length - chunk.shape[0]
-      if pad_len > 0:
-        chunk = np.pad(chunk, ((0, pad_len), (0, 0)), mode="constant")
-
-      cos_chunk = None
-      if cosine_score is not None:
-        cos_arr = np.asarray(cosine_score, dtype=np.float32).reshape(-1, 1)
-        cos_chunk = cos_arr[start:end]
-        if pad_len > 0:
-          cos_chunk = np.pad(cos_chunk, ((0, pad_len), (0, 0)), mode="constant")
-
-      base = (
-          self._base_state.copy()
-          if self._base_state is not None
-          else self._state
-      )
-      chunk_out = self.predict_chunk(
-          chunk,
-          speaker_embedding=speaker_embedding,
-          cosine_chunk=cos_chunk,
-          state=base,
-      )
-      if pad_len == 0 and self._state is not None:
-        self._base_state = self._state.copy()
-      outputs.append(chunk_out[: end - start])
-
-    return np.concatenate(outputs, axis=0)
+    return self._predict_stateful_block(
+        features, speaker_embedding=speaker_embedding, cosine_arr=cos_arr
+    )

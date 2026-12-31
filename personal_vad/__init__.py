@@ -5,7 +5,7 @@ from . import dataset
 from . import eval_lib
 from . import online_percentile
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 FrameLabel = configs.FrameLabel
 ConditioningMode = configs.ConditioningMode

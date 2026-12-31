@@ -49,4 +49,4 @@ python app.py
 - **GitHub Repository**: [https://github.com/wq2012/personal_vad](https://github.com/wq2012/personal_vad)
 - **Personal VAD 1.0 Paper**: [arXiv:1908.04284](https://arxiv.org/abs/1908.04284)
 - **Personal VAD 2.0 Paper**: [arXiv:2204.03793](https://arxiv.org/abs/2204.03793)
-- **Pretrained Models on Hugging Face**: [https://huggingface.co/wq2012](https://huggingface.co/wq2012)
+- **Pretrained Models on Hugging Face**: [https://huggingface.co/collections/wq2012/personal-vad](https://huggingface.co/collections/wq2012/personal-vad)

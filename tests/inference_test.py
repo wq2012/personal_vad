@@ -34,6 +34,12 @@ class InferenceTest(unittest.TestCase):
       train.save_checkpoint(model, tmpdir)
       personal_vad.export_to_tflite(
           model,
+          output_path=os.path.join(tmpdir, "model_fp32.tflite"),
+          quantize=False,
+          sequence_length=8,
+      )
+      personal_vad.export_to_tflite(
+          model,
           output_path=os.path.join(tmpdir, "model_quantized.tflite"),
           quantize=True,
           sequence_length=8,
@@ -66,6 +72,18 @@ class InferenceTest(unittest.TestCase):
       np.testing.assert_allclose(
           res["posteriors"], res_files["probabilities"], atol=1e-5
       )
+      res_fp32 = engine.infer_from_files(
+          in_path, enroll_path, use_tflite=True, quantized=False
+      )
+      self.assertIsNotNone(engine._fp32_tflite_runner)
+      np.testing.assert_allclose(
+          res["posteriors"], res_fp32["probabilities"], atol=1e-4
+      )
+      res_int8 = engine.infer_from_files(
+          in_path, enroll_path, use_tflite=True, quantized=True
+      )
+      self.assertIsNotNone(engine._quant_tflite_runner)
+      self.assertEqual(res_int8["probabilities"].shape, res["posteriors"].shape)
 
       # Verify CLI with documented --audio_wav / --enroll_wav / --use_tflite
       cli_res = inference_cli.main([

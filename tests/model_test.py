@@ -115,6 +115,39 @@ class ModelTest(unittest.TestCase):
     stream_probs = np.concatenate(stream_probs_list, axis=1)
     np.testing.assert_allclose(full_probs, stream_probs, atol=1e-5)
 
+    # Verify call_with_prenet works with LSTM_V2 backbone as well
+    cfg_prenet = configs.ModelConfig(
+        backbone=configs.BackboneType.LSTM_V2,
+        conditioning_mode=configs.ConditioningMode.FILM_COS,
+        num_classes=3,
+        feature_dim=32,
+        speaker_embedding_dim=16,
+        lstm_num_layers=2,
+        lstm_units=16,
+        fc_units=16,
+        use_layer_norm=True,
+        prenet_num_layers=1,
+        prenet_dim=16,
+        prenet_output_dim=16,
+        conformer_num_heads=4,
+        conformer_left_context=4,
+        conformer_kernel_size=3,
+        conformer_ffn_multiplier=2,
+    )
+    pvad_prenet = model_lib.PersonalVadModel(config=cfg_prenet)
+    logits_p, cos_p, embs_p = pvad_prenet.call_with_prenet(
+        features, speaker_embedding=spk_emb, training=False
+    )
+    logits_direct = pvad_prenet(
+        features, speaker_embedding=spk_emb, training=False
+    )
+    self.assertEqual(logits_p.shape, (1, 5, 3))
+    self.assertEqual(cos_p.shape, (1, 5, 1))
+    self.assertEqual(embs_p.shape, (1, 5, 16))
+    np.testing.assert_allclose(
+        logits_p.numpy(), logits_direct.numpy(), atol=1e-5
+    )
+
   def test_end_to_end_prepare_train_evaluate_pipeline(self):
     with tempfile.TemporaryDirectory() as tmpdir:
       dataset_npz = os.path.join(tmpdir, "train.npz")

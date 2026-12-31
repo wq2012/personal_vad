@@ -117,6 +117,17 @@ class TFLiteExportTest(unittest.TestCase):
     ]
     np.testing.assert_allclose(actual, np.stack(stepped, axis=0), atol=1e-5)
 
+    # Verify repeated reset_state=False calls on non-multiples of chunk_length
+    part_a = runner.predict(
+        features[:5], speaker_embedding=spk_emb, reset_state=True
+    )
+    part_b = runner.predict(
+        features[5:], speaker_embedding=spk_emb, reset_state=False
+    )
+    np.testing.assert_allclose(
+        actual, np.concatenate([part_a, part_b], axis=0), atol=1e-5
+    )
+
     with tempfile.TemporaryDirectory() as tmpdir:
       cli_tflite = os.path.join(tmpdir, "cli.tflite")
       export_tflite.main([

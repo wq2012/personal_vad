@@ -203,13 +203,13 @@
         <a class="badge" href="https://github.com/wq2012/personal_vad" target="_blank">GitHub: wq2012/personal_vad</a>
         <a class="badge" href="https://arxiv.org/abs/1908.04284" target="_blank">Personal VAD 1.0 (arXiv:1908.04284)</a>
         <a class="badge" href="https://arxiv.org/abs/2204.03793" target="_blank">Personal VAD 2.0 (arXiv:2204.03793)</a>
-        <a class="badge" href="https://huggingface.co/wq2012" target="_blank">Hugging Face Models (wq2012)</a>
+        <a class="badge" href="https://huggingface.co/collections/wq2012/personal-vad" target="_blank">Hugging Face Collection (13 Models)</a>
       </div>
     </div>
 
     <div class="disclaimer">
       <strong>This is not an officially supported Google product.</strong>
-      This interactive demo and the accompanying open-source library reproduce the Personal VAD 1.0 and 2.0 architectures from scratch using public 8-language Multilingual LibriSpeech (MLS) audio (<code>de</code>, <code>en</code>, <code>es</code>, <code>fr</code>, <code>it</code>, <code>nl</code>, <code>pl</code>, <code>pt</code>, combining the 7 non-English <code>facebook/multilingual_librispeech</code> languages with OpenSLR 12 English LibriSpeech; 98 train, 16 dev, 40 unseen test speakers; 1,831 utterances). Instead of the original papers' proprietary 4.88M-parameter 3-layer GE2E LSTM speaker encoder, enrollment 256-D d-vectors are extracted using our self-contained open-set regularized LDA+WCCN+PCA speaker subspace extractor (<code>speaker_subspace.npz</code>, trained from scratch on 98 MLS training speakers; <code>0.9579</code> ROC-AUC on 16 unseen dev speakers and <code>0.9449</code> ROC-AUC on 40 unseen test speakers). Predefined examples display full Conformer (<code>B2</code>, <code>E3</code>, <code>E5</code>) and LSTM (<code>ET+WPL</code>) outputs; custom browser audio uploads execute real client-side 360-D &rarr; 256-D subspace projection and 2-layer 64-unit LSTM neural network inference (<code>pvad1_sc_baseline</code>, <code>pvad1_et_wpl</code>, and <code>pvad1_set_ce</code>) via <code>browser_model.json</code>.
+      This interactive demo and the accompanying open-source library reproduce the Personal VAD 1.0 and 2.0 architectures from scratch using public 8-language Multilingual LibriSpeech (MLS) audio (<code>de</code>, <code>en</code>, <code>es</code>, <code>fr</code>, <code>it</code>, <code>nl</code>, <code>pl</code>, <code>pt</code>, combining the 7 non-English <code>facebook/multilingual_librispeech</code> languages with OpenSLR 12 English LibriSpeech; 98 train, 16 dev, 40 unseen test speakers; 1,831 utterances). Instead of the original papers' proprietary 4.88M-parameter 3-layer GE2E LSTM speaker encoder, enrollment 256-D d-vectors are extracted using our self-contained open-set regularized LDA+WCCN+PCA speaker subspace extractor (<code>speaker_subspace.npz</code>, trained from scratch on 98 MLS training speakers; <code>0.9579</code> ROC-AUC on 16 unseen dev speakers and <code>0.9449</code> ROC-AUC on 40 unseen test speakers). During training, speaker-conditioning layers are warm-started via training-split-only linear ridge projections (<code>warm_start_speaker_conditioning()</code>) before end-to-end Adam optimization. Predefined examples display full Conformer (<code>B2</code>, <code>E3</code>, <code>E5</code>) and LSTM (<code>ET+WPL</code>) outputs; custom browser audio uploads execute real client-side 360-D &rarr; 256-D subspace projection and 2-layer 64-unit LSTM neural network inference (<code>pvad1_sc_baseline</code>, <code>pvad1_et_wpl</code>, and <code>pvad1_set_ce</code>) via <code>browser_model.json</code>.
     </div>
 
     <div class="grid">
@@ -311,8 +311,24 @@
   <script>
     let DEMO_DATA = null;
     let BROWSER_MODEL = null;
+    let browserModelPromise = null;
     let currentExample = null;
     let activeBlobUrl = null;
+    const presetPcmCache = {};
+
+    async function ensureBrowserModel() {
+      if (BROWSER_MODEL) return BROWSER_MODEL;
+      if (!browserModelPromise) {
+        browserModelPromise = fetch("examples/browser_model.json")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => { BROWSER_MODEL = data; return data; })
+          .catch((e) => {
+            console.warn("browser_model.json failed to load:", e);
+            return null;
+          });
+      }
+      return browserModelPromise;
+    }
 
     async function initDemo() {
       try {
@@ -322,14 +338,7 @@
         console.error("Failed to load demo_examples.json:", e);
         return;
       }
-      try {
-        const mResp = await fetch("examples/browser_model.json");
-        if (mResp.ok) {
-          BROWSER_MODEL = await mResp.json();
-        }
-      } catch (e) {
-        console.warn("Optional browser_model.json not loaded:", e);
-      }
+      ensureBrowserModel();
       const sel = document.getElementById("presetSelect");
       sel.innerHTML = "";
       DEMO_DATA.examples.forEach((ex, idx) => {
@@ -350,12 +359,43 @@
       loadPreset(0);
     }
 
-    function loadPreset(index) {
+    async function decodeArrayBufferTo16kMono(buf) {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      const audioBuf = await ctx.decodeAudioData(buf);
+      const out = new Float32Array(audioBuf.length);
+      const nCh = audioBuf.numberOfChannels;
+      for (let c = 0; c < nCh; c++) {
+        const chData = audioBuf.getChannelData(c);
+        for (let i = 0; i < out.length; i++) out[i] += chData[i] / nCh;
+      }
+      await ctx.close();
+      return out;
+    }
+
+    async function loadPreset(index) {
       currentExample = DEMO_DATA.examples[index];
       document.getElementById("enrollAudio").src = currentExample.enroll_wav;
       document.getElementById("convAudio").src = currentExample.conversation_wav;
       document.getElementById("filteredAudio").src = currentExample.filtered_wav;
       renderCurrent();
+      const url = currentExample.conversation_wav;
+      if (url && !presetPcmCache[url]) {
+        try {
+          const resp = await fetch(url);
+          if (resp.ok) {
+            presetPcmCache[url] = await decodeArrayBufferTo16kMono(await resp.arrayBuffer());
+            if (currentExample && currentExample.conversation_wav === url) {
+              currentExample.pcm_16k = presetPcmCache[url];
+              renderCurrent();
+            }
+          }
+        } catch (e) {
+          console.warn("Could not decode preset WAV for dynamic gating:", e);
+        }
+      } else if (url && presetPcmCache[url]) {
+        currentExample.pcm_16k = presetPcmCache[url];
+        renderCurrent();
+      }
     }
 
     function radix2FFT(re, im) {
@@ -394,20 +434,20 @@
       const melToHz = (m) => 700.0 * (Math.exp(m / 1127.0) - 1.0);
       const numSpec = (fftSize >> 1) + 1;
       const melMin = hzToMel(fMin), melMax = hzToMel(fMax);
-      const melPts = new Float32Array(numBins + 2);
+      const melEdges = new Float32Array(numBins + 2);
       for (let i = 0; i < numBins + 2; i++) {
-        melPts[i] = melToHz(melMin + (i * (melMax - melMin)) / (numBins + 1));
+        melEdges[i] = melMin + (i * (melMax - melMin)) / (numBins + 1);
       }
       const fb = Array.from({ length: numBins }, () => new Float32Array(numSpec));
       for (let m = 0; m < numBins; m++) {
-        const fLeft = melPts[m], fCenter = melPts[m + 1], fRight = melPts[m + 2];
-        for (let k = 0; k < numSpec; k++) {
-          const freq = (k * sampleRate) / fftSize;
-          if (freq >= fLeft && freq <= fCenter) {
-            fb[m][k] = (freq - fLeft) / Math.max(1e-5, fCenter - fLeft);
-          } else if (freq > fCenter && freq <= fRight) {
-            fb[m][k] = (fRight - freq) / Math.max(1e-5, fRight - fCenter);
-          }
+        const mLeft = melEdges[m], mCenter = melEdges[m + 1], mRight = melEdges[m + 2];
+        const lowerDenom = Math.max(1e-6, mCenter - mLeft);
+        const upperDenom = Math.max(1e-6, mRight - mCenter);
+        for (let k = 1; k < numSpec; k++) {
+          const melFreq = hzToMel((k * sampleRate) / fftSize);
+          const lowerSlope = (melFreq - mLeft) / lowerDenom;
+          const upperSlope = (mRight - melFreq) / upperDenom;
+          fb[m][k] = Math.max(0.0, Math.min(lowerSlope, upperSlope));
         }
       }
       return fb;
@@ -417,8 +457,16 @@
     const FB_80 = buildMelFilterbank(80, 512, 16000, 80.0, 7600.0);
 
     function extractLogMel40And80(samples) {
+      const preemph = 0.97;
+      const pre = new Float32Array(samples.length);
+      if (samples.length > 0) {
+        pre[0] = samples[0];
+        for (let i = 1; i < samples.length; i++) {
+          pre[i] = samples[i] - preemph * samples[i - 1];
+        }
+      }
       const frameLen = 400, frameStep = 160, fftSize = 512;
-      const numFrames = Math.max(1, Math.floor((samples.length - frameLen) / frameStep) + 1);
+      const numFrames = Math.max(1, Math.floor((pre.length - frameLen) / frameStep) + 1);
       const hann = new Float32Array(frameLen);
       for (let i = 0; i < frameLen; i++) {
         hann[i] = 0.5 - 0.5 * Math.cos((2.0 * Math.PI * i) / frameLen);
@@ -431,8 +479,8 @@
       for (let t = 0; t < numFrames; t++) {
         const start = t * frameStep;
         re.fill(0.0); im.fill(0.0);
-        for (let i = 0; i < frameLen && (start + i) < samples.length; i++) {
-          re[i] = samples[start + i] * hann[i];
+        for (let i = 0; i < frameLen && (start + i) < pre.length; i++) {
+          re[i] = pre[start + i] * hann[i];
         }
         radix2FFT(re, im);
         for (let k = 0; k < 257; k++) {
@@ -461,7 +509,9 @@
     function extract360dStatsWindow(mel40, mel80, startIdx, endIdx) {
       const sub = BROWSER_MODEL && BROWSER_MODEL.subspace ? BROWSER_MODEL.subspace : null;
       const melMeanV1 = sub && sub.mel_mean_v1 ? sub.mel_mean_v1 : null;
-      const energyTh = -7.5;
+      const energyTh = (sub && typeof sub.energy_threshold === "number")
+        ? sub.energy_threshold
+        : -5.5718;
       const mean40 = new Float32Array(40);
       const sq40 = new Float32Array(40);
       const pos40 = new Float32Array(40);
@@ -662,23 +712,22 @@
     }
 
     async function decodeFileTo16kMono(file) {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
       const buf = await file.arrayBuffer();
-      const audioBuf = await ctx.decodeAudioData(buf);
-      const out = new Float32Array(audioBuf.length);
-      const nCh = audioBuf.numberOfChannels;
-      for (let c = 0; c < nCh; c++) {
-        const chData = audioBuf.getChannelData(c);
-        for (let i = 0; i < out.length; i++) out[i] += chData[i] / nCh;
-      }
-      await ctx.close();
-      return out;
+      return decodeArrayBufferTo16kMono(buf);
     }
 
     async function handleCustomUpload() {
       const convInput = document.getElementById("customConvFile");
       const enrInput = document.getElementById("customEnrollFile");
+      if (enrInput.files.length) {
+        document.getElementById("enrollAudio").src = URL.createObjectURL(enrInput.files[0]);
+      }
       if (!convInput.files.length) return;
+      const modelData = await ensureBrowserModel();
+      if (!modelData || !modelData.models) {
+        alert("Browser LSTM weights (examples/browser_model.json) could not be loaded.");
+        return;
+      }
       const convUrl = URL.createObjectURL(convInput.files[0]);
       document.getElementById("convAudio").src = convUrl;
 
@@ -687,7 +736,6 @@
 
       let targetEmb = null;
       if (enrInput.files.length) {
-        document.getElementById("enrollAudio").src = URL.createObjectURL(enrInput.files[0]);
         const enrSamples = await decodeFileTo16kMono(enrInput.files[0]);
         const { mel40: enrMel40, mel80: enrMel80 } = extractLogMel40And80(enrSamples);
         targetEmb = computeSpeakerEmbedding256(enrMel40, enrMel80, 0, enrMel40.length - 1);
@@ -774,6 +822,7 @@
         waveform_envelope: env,
         std_posteriors: stdP,
         pvad1_posteriors: v1P,
+        pvad1_no_enroll_posteriors: v2NoEnr,
         pvad2_posteriors: v2P,
         pvad2_no_enroll_posteriors: v2NoEnr,
         filtered_wav: null
@@ -852,6 +901,9 @@
       if (!currentExample) return;
       const threshold = parseFloat(document.getElementById("threshSlider").value);
       const enrollLess = document.getElementById("enrollLessChk").checked;
+      const v1Post = (enrollLess && currentExample.pvad1_no_enroll_posteriors)
+        ? currentExample.pvad1_no_enroll_posteriors
+        : currentExample.pvad1_posteriors;
       const v2Post = enrollLess
         ? currentExample.pvad2_no_enroll_posteriors
         : currentExample.pvad2_posteriors;
@@ -859,10 +911,10 @@
       if (currentExample.pcm_16k) {
         const pcm = currentExample.pcm_16k;
         const gated = new Float32Array(pcm.length);
-        const hop = 480;
+        const hop = Math.max(1, pcm.length / Math.max(1, v2Post.length));
         for (let i = 0; i < pcm.length; i++) {
           const fIdx = Math.min(v2Post.length - 1, Math.floor(i / hop));
-          const gain = v2Post[fIdx][0] >= threshold ? 1.0 : 0.02;
+          const gain = v2Post[fIdx][0] >= threshold ? 1.0 : 0.03;
           gated[i] = pcm[i] * gain;
         }
         if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
@@ -896,7 +948,7 @@
       );
       drawPosteriors(
         document.getElementById("v1Canvas"),
-        currentExample.pvad1_posteriors,
+        v1Post,
         threshold,
         true
       );
@@ -930,7 +982,7 @@
 
       const rows = [
         [isCustom ? "Standard VAD (SC LSTM)" : "Standard VAD (B2)", ...summarize(currentExample.std_posteriors, false)],
-        ["Personal VAD 1.0 (ET+WPL)", ...summarize(currentExample.pvad1_posteriors, true)],
+        ["Personal VAD 1.0 (ET+WPL)", ...summarize(v1Post, true)],
         [isCustom ? "Personal VAD (SET LSTM)" : "Personal VAD 2.0 (Conformer)", ...summarize(v2Post, true)]
       ];
       const tbody = document.querySelector("#summaryTable tbody");

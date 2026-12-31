@@ -2,7 +2,7 @@
 
 [![Python application](https://github.com/wq2012/personal_vad/actions/workflows/pythonapp.yml/badge.svg)](https://github.com/wq2012/personal_vad/actions/workflows/pythonapp.yml)
 [![HuggingFace Space](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Space%20Demo-orange)](https://huggingface.co/spaces/wq2012/personal_vad)
-[![HuggingFace Models](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-13%20Pretrained%20Models-blue)](https://huggingface.co/wq2012/personal-vad-v2-conformer-film-dvector-cos)
+[![HuggingFace Models](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-13%20Pretrained%20Models-blue)](https://huggingface.co/collections/wq2012/personal-vad)
 [![PyPI Version](https://img.shields.io/pypi/v/personal-vad.svg)](https://pypi.org/project/personal-vad/)
 [![Python Versions](https://img.shields.io/pypi/pyversions/personal-vad.svg)](https://pypi.org/project/personal-vad/)
 [![Downloads](https://static.pepy.tech/badge/personal-vad)](https://www.pepy.tech/projects/personal-vad)
@@ -21,7 +21,7 @@ Interspeech 2022 papers:
 
 > **Personal VAD 2.0: Optimizing Personal Voice Activity Detection for On-Device Speech Recognition**
 > *Shaojin Ding, Rajeev Rikhye, Qiao Liang, Yanzhang He, Quan Wang, Arun Narayanan, Tom O'Malley, Ian McGraw*
-> Paper: [https://arxiv.org/pdf/2204.03793](https://arxiv.org/pdf/2204.03793) | Pretrained Models: [Hugging Face Hub (`wq2012`)](https://huggingface.co/wq2012)
+> Paper: [https://arxiv.org/pdf/2204.03793](https://arxiv.org/pdf/2204.03793) | Pretrained Models: [Hugging Face Collection (`wq2012/personal-vad`)](https://huggingface.co/collections/wq2012/personal-vad)
 
 > [!NOTE]
 > **Open-Source Reproduction Notice**: This library is an independent
@@ -193,9 +193,9 @@ pip3 install -e .
 
 ## Quick Start: Pretrained Model Inference (`personal_vad.load_pretrained`)
 
-All 13 pretrained models are hosted on Hugging Face Hub under
-[`wq2012`](https://huggingface.co/wq2012) and can be loaded directly by repo ID
-or local directory path:
+All 13 pretrained models are hosted in the Hugging Face Collection
+[`wq2012/personal-vad`](https://huggingface.co/collections/wq2012/personal-vad)
+and can be loaded directly by repo ID or local directory path:
 
 ```python
 import personal_vad
@@ -330,9 +330,9 @@ Every model repository on Hugging Face Hub includes:
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | [`wq2012/personal-vad-v1-sc`](https://huggingface.co/wq2012/personal-vad-v1-sc) | `SC` | CE | 64,194 | 199.4 KB | 0.7974 | 0.9072 | 0.8303 | 0.8422 (`[0.8279, 0.8559]`) | 0.6303 (`[0.6106, 0.6513]`) | 0.8422 |
 | [`wq2012/personal-vad-v1-st-ce`](https://huggingface.co/wq2012/personal-vad-v1-st-ce) | `ST` | CE | 64,515 | 200.4 KB | 0.8549 | **0.9144** | 0.8804 | 0.8826 (`[0.8695, 0.8954]`) | 0.6883 (`[0.6684, 0.7087]`) | 0.8827 |
-| [`wq2012/personal-vad-v1-et-ce`](https://huggingface.co/wq2012/personal-vad-v1-et-ce) | `ET` | CE | 129,795 | 265.4 KB | **0.8253** | 0.8996 | 0.8322 | 0.8452 (`[0.8307, 0.8592]`) | **0.6475** (`[0.6275, 0.6675]`) | 0.8418 |
+| [`wq2012/personal-vad-v1-et-ce`](https://huggingface.co/wq2012/personal-vad-v1-et-ce) | `ET` | CE | 129,795 | 265.4 KB | 0.8253 | 0.8996 | 0.8322 | 0.8452 (`[0.8307, 0.8592]`) | 0.6475 (`[0.6275, 0.6675]`) | 0.8418 |
 | [`wq2012/personal-vad-v1-set-ce`](https://huggingface.co/wq2012/personal-vad-v1-set-ce) | `SET` | CE | 130,051 | 265.7 KB | **0.8708** | 0.9098 | **0.8814** | **0.8858** (`[0.8712, 0.9008]`) | **0.7072** (`[0.6823, 0.7325]`) | **0.8844** |
-| [`wq2012/personal-vad-v1-et-wpl`](https://huggingface.co/wq2012/personal-vad-v1-et-wpl) | `ET` | **WPL** | 129,795 | 265.4 KB | 0.8215 | 0.8947 | **0.8358** | **0.8463** (`[0.8321, 0.8604]`) | 0.6438 (`[0.6224, 0.6659]`) | **0.8464** |
+| [`wq2012/personal-vad-v1-et-wpl`](https://huggingface.co/wq2012/personal-vad-v1-et-wpl) | `ET` | **WPL** | 129,795 | 265.4 KB | 0.8215 | 0.8947 | 0.8358 | 0.8463 (`[0.8321, 0.8604]`) | 0.6438 (`[0.6224, 0.6659]`) | 0.8464 |
 
 *Note on Personal VAD 1.0 Reproduction*: Our open-source reproduction on 40
 unseen multilingual speakers reproduces the exact architectural hierarchy from
@@ -380,15 +380,30 @@ AP and micro-averaged `mAP` (whereas Paper 2 reported downstream streaming ASR
    to `1367.1 KB` (`model_quantized.tflite`, 3.21x compression) while achieving
    **`0.8831` Clean Concat `mAP`** (`0.8674` Non-Concat `mAP`, zero quantization
    degradation).
-4. **Open-Source Training & Architectural Details**: To train the Conformer and
-   Speaker Pre-Net effectively from scratch on 98 speakers without a pretrained
-   4.88M-parameter GE2E speaker network, `FeatureWiseModulationLayer`
-   (`FiLMLayer`) includes a stabilizing identity residual connection
-   (`apply_residual=True`, `(1 + gamma) * x + beta`), `ConformerBlock` provides
-   optional `CausalPositionalEncoding`, and `scripts/train.py` uses AdamW
-   (`lr = 2.5e-3`, `8` epochs over counterfactual multi-target mixtures) with an
-   auxiliary cosine-alignment MSE loss (`weight = 0.8`, target `+1.0` on `tss`
-   frames and `-0.2` on `ntss` frames).
+4. **Open-Source Training, Preprocessing & Warm-Start Transparency**:
+   - *Preprocessing & Reference Labels*: To keep CPU training and evaluation
+     reproducible, each constituent utterance is capped at `1.45 s` with
+     `0.12 s` natural room-tone boundary margins, and reference binary VAD
+     frame labels (`speech` vs. `silence`) are computed on the clean audio
+     using vocal-band log-Mel energy + spectral variance thresholding with
+     morphological hang-over smoothing (rather than proprietary ASR forced
+     alignment).
+   - *Linear-Subspace Warm-Start Initialization*: Because our open-source
+     benchmark trains all models from scratch on `98` speakers without a
+     pretrained 4.88M-parameter GE2E speaker verification encoder,
+     `personal_vad.cli.train.warm_start_speaker_conditioning()` initializes the
+     speaker-conditioning layers using linear ridge-regression projections
+     (`w_x_v1`, `w_x_v2`, `w_e_32`) fitted strictly on the 98 training speakers
+     (stored in `speaker_subspace.npz`), followed by full end-to-end `Adam`
+     optimization (`lr = 2.5e-3`, `8` epochs over clean + synthetic MTR
+     counterfactual multi-target mixtures). All released Personal VAD 2.0
+     checkpoints use `film_apply_residual = False` (`FeatureWiseModulationLayer`
+     / `FiLMLayer` also supports optional `apply_residual = True`, and
+     `personal_vad.layers` exports a standalone `CausalPositionalEncoding`
+     layer not enabled in the released Conformer checkpoints). Speaker Pre-Net
+     models (`E2`, `E3`, `E5`) include an auxiliary frame-level
+     cosine-alignment MSE loss (`weight = 0.8`, target `+0.85` on `tss` frames
+     and `-0.35` on `ntss` frames).
 
 #### C. Standard VAD Baselines & Enrollment-Less Fallback Evaluation (`e_target = 0`, Algorithm 1)
 
@@ -434,8 +449,9 @@ broken down by language (`de`, `en`, `es`, `fr`, `it`, `nl`, `pl`, `pt`):
 
 ```bash
 python3 scripts/download_mls.py \
-  --output_dir ~/Data/multilingual_librispeech \
-  --speakers_per_lang 20 \
+  --output_dir ./data/multilingual_librispeech \
+  --librispeech_root /path/to/LibriSpeech \
+  --speakers_per_lang 12 \
   --utterances_per_speaker 12
 ```
 
@@ -443,8 +459,8 @@ python3 scripts/download_mls.py \
 
 ```bash
 python3 scripts/run_benchmarks.py \
-  --mls_dir ~/Data/multilingual_librispeech \
-  --output_dir ~/Data/pvad_MLS_Watch_models \
+  --mls_dir ./data/multilingual_librispeech \
+  --output_dir ./outputs/pvad_mls_models \
   --epochs_v1 8 \
   --epochs_v2 8
 ```
@@ -453,8 +469,8 @@ python3 scripts/run_benchmarks.py \
 
 ```bash
 python3 scripts/package_and_upload_hf.py \
-  --benchmark_dir ~/Data/pvad_MLS_Watch_models \
-  --mls_dir ~/Data/multilingual_librispeech \
+  --benchmark_dir ./outputs/pvad_mls_models \
+  --mls_dir ./data/multilingual_librispeech \
   --pretrained_dir pretrained_models \
   --hf_space_dir hf_space \
   --upload
@@ -462,13 +478,12 @@ python3 scripts/package_and_upload_hf.py \
 
 ---
 
-## Running Unit Tests, Linting & Type Checking
+## Running Unit Tests & Linting
 
-To run the full test suite locally:
+To run the full test suite and linter locally:
 
 ```bash
 flake8 --indent-size 2 --max-line-length 80 .
-pytype personal_vad/
 bash run_tests.sh
 ```
 

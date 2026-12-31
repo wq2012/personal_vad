@@ -142,7 +142,7 @@ def project_speaker_frames(
     mel_40: np.ndarray,
     mel_80: np.ndarray,
     subspace: dict[str, np.ndarray],
-    window: int = 45,
+    window: int = 14,
 ) -> np.ndarray:
   """Projects `[T, 40]` + `[T, 80]` log-Mel causally into `[T, 256]` d-vectors.
   """
@@ -200,7 +200,12 @@ class PersonalVadInferenceEngine:
         )
     )
     self._fe_v2 = frontend_lib.LogMelFrontend(configs.FrontendConfig.pvad_v2())
-    self._tflite_runner: Optional[tflite_export.TFLitePersonalVadRunner] = None
+    self._quant_tflite_runner: Optional[
+        tflite_export.TFLitePersonalVadRunner
+    ] = None
+    self._fp32_tflite_runner: Optional[
+        tflite_export.TFLitePersonalVadRunner
+    ] = None
 
   def _load_audio(
       self, audio_or_path: Union[str, np.ndarray], sample_rate: int = 16000
@@ -330,6 +335,7 @@ class PersonalVadInferenceEngine:
       speaker_embedding: Optional[np.ndarray] = None,
       cosine_score: Optional[np.ndarray] = None,
       use_tflite: bool = False,
+      quantized: bool = True,
   ) -> np.ndarray:
     """Runs frame-level probability prediction `[T, C]` on `features`."""
     features = np.asarray(features, dtype=np.float32)
@@ -341,14 +347,29 @@ class PersonalVadInferenceEngine:
       speaker_embedding = np.asarray(speaker_embedding, dtype=np.float32)
 
     if use_tflite:
-      tflite_file = self.quant_tflite_path or self.fp32_tflite_path
-      if tflite_file is None or not os.path.exists(tflite_file):
-        raise FileNotFoundError(
-            f"No .tflite file available in {self.model_dir}"
-        )
-      if self._tflite_runner is None:
-        self._tflite_runner = tflite_export.TFLitePersonalVadRunner(tflite_file)
-      return self._tflite_runner.predict(
+      if quantized:
+        tflite_file = self.quant_tflite_path or self.fp32_tflite_path
+        if tflite_file is None or not os.path.exists(tflite_file):
+          raise FileNotFoundError(
+              f"No .tflite file available in {self.model_dir}"
+          )
+        if self._quant_tflite_runner is None:
+          self._quant_tflite_runner = tflite_export.TFLitePersonalVadRunner(
+              tflite_file
+          )
+        runner = self._quant_tflite_runner
+      else:
+        tflite_file = self.fp32_tflite_path or self.quant_tflite_path
+        if tflite_file is None or not os.path.exists(tflite_file):
+          raise FileNotFoundError(
+              f"No .tflite file available in {self.model_dir}"
+          )
+        if self._fp32_tflite_runner is None:
+          self._fp32_tflite_runner = tflite_export.TFLitePersonalVadRunner(
+              tflite_file
+          )
+        runner = self._fp32_tflite_runner
+      return runner.predict(
           features=features,
           speaker_embedding=speaker_embedding,
           cosine_score=cosine_score,
@@ -372,6 +393,7 @@ class PersonalVadInferenceEngine:
       enrollment_audio_or_embedding: Optional[Union[str, np.ndarray]] = None,
       sample_rate: int = 16000,
       use_tflite: bool = False,
+      quantized: bool = True,
       threshold: float = 0.5,
   ) -> dict[str, Any]:
     """Runs causal Personal VAD inference on raw audio."""
@@ -408,6 +430,7 @@ class PersonalVadInferenceEngine:
         speaker_embedding=spk_emb,
         cosine_score=cos_scores,
         use_tflite=use_tflite,
+        quantized=quantized,
     )
 
     if (
@@ -480,12 +503,12 @@ class PersonalVadInferenceEngine:
       output_filtered_wav: Optional[str] = None,
   ) -> dict[str, Any]:
     """Runs Personal VAD inference directly from audio file paths or arrays."""
-    del quantized  # Handled automatically by TFLite runner path selection.
     enroll_arg = None if enrollment_less else (enrollment_path or enroll_path)
     res = self.predict_audio(
         audio=audio_path,
         enrollment_audio_or_embedding=enroll_arg,
         use_tflite=use_tflite,
+        quantized=quantized,
         threshold=threshold,
     )
     if output_filtered_wav:

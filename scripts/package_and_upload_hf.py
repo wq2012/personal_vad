@@ -411,6 +411,31 @@ def build_model_card(
           "`PersonalVadModel` or `PersonalVadInferenceEngine`."
       ),
       "",
+      (
+          "## Training & Evaluation Transparency\n\n"
+          "- **Training Utterance Preprocessing**: Each training and "
+          "evaluation utterance is trimmed to at most `1.45 s` with `0.12 s` "
+          "natural room-tone boundary margins, and reference binary VAD frame "
+          "labels are computed on the clean reference audio via vocal-band "
+          "log-Mel energy + spectral variance thresholding with "
+          "morphological hang-over smoothing (rather than proprietary ASR "
+          "forced alignment).\n"
+          "- **Linear-Subspace Warm-Start Initialization**: To converge "
+          "effectively from pure log-Mel features across `98` training "
+          "speakers without a pretrained 4.88M-parameter neural speaker "
+          "encoder, `personal_vad.cli.train` uses "
+          "`warm_start_speaker_conditioning()` to initialize speaker-"
+          "conditioning layers from training-split-only linear ridge "
+          "projections (`w_x_v1`, `w_x_v2`, `w_e_32` stored in "
+          "`speaker_subspace.npz`), followed by full end-to-end `Adam` "
+          "optimization (`lr = 2.5e-3`, `8` epochs over clean + synthetic "
+          "MTR counterfactual multi-target mixtures). Personal VAD 2.0 "
+          "architectures use `film_apply_residual = False` and, for "
+          "Speaker Pre-Net variants (`E2`, `E3`, `E5`), an auxiliary frame-"
+          "level cosine-alignment MSE loss (`weight = 0.8`, target `+0.85` "
+          "on `tss` frames and `-0.35` on `ntss` frames)."
+      ),
+      "",
       "## Quickstart Usage",
       "",
       "### 1. High-Level Audio Inference (`personal_vad.load_pretrained`)",
@@ -674,6 +699,9 @@ def generate_hf_space_examples(
                   [round(float(v), 5) for v in row] for row in sub["proj_lda"]
               ],
               "proj_bias": proj_bias_arr,
+              "energy_threshold": round(
+                  float(np.asarray(sub["energy_threshold"]).reshape(-1)[0]), 5
+              ),
               "mel_mean_v1": [round(float(x), 5) for x in sub["mel_mean_v1"]],
               "mel_std_v1": [round(float(x), 5) for x in sub["mel_std_v1"]],
           },
@@ -703,37 +731,48 @@ def generate_hf_space_examples(
 
   pairings = [
       (
-          0,
-          6,
-          12,
+          "en_672",
+          "de_1262",
+          None,
+          "ab",
           (
-              "Example 1: Multilingual 2-Speaker Turn (Target Speaker A -> "
-              "Non-Target Speaker B)"
+              "Example 1: Multilingual 2-Speaker Turn (English Target -> "
+              "German Non-Target)"
           ),
       ),
       (
-          1,
-          7,
-          13,
+          "es_10667",
+          "fr_10179",
+          "en_61",
+          "bac",
           (
-              "Example 2: 3-Speaker Conversation (Non-Target B -> Target "
-              "Speaker A -> Non-Target C)"
+              "Example 2: 3-Speaker Conversation (French Non-Target -> "
+              "Spanish Target -> English Non-Target)"
           ),
       ),
       (
-          2,
-          8,
-          14,
-          "Example 3: Target Speaker A Alternating with Competing Speaker B",
+          "de_1262",
+          "fr_12977",
+          None,
+          "aba",
+          (
+              "Example 3: Alternating 2-Speaker Turn (German Target -> "
+              "French Non-Target -> German Target)"
+          ),
       ),
   ]
 
   examples_payload = []
 
-  for idx, (s_a_idx, s_b_idx, s_c_idx, title) in enumerate(pairings, start=1):
-    spk_a = valid_spks[s_a_idx % len(valid_spks)]
-    spk_b = valid_spks[s_b_idx % len(valid_spks)]
-    spk_c = valid_spks[s_c_idx % len(valid_spks)]
+  for idx, (spk_a, spk_b, spk_c, pattern, title) in enumerate(
+      pairings, start=1
+  ):
+    if spk_a not in by_spk:
+      spk_a = valid_spks[(idx - 1) % len(valid_spks)]
+    if spk_b not in by_spk:
+      spk_b = valid_spks[(idx + 5) % len(valid_spks)]
+    if spk_c is not None and spk_c not in by_spk:
+      spk_c = valid_spks[(idx + 11) % len(valid_spks)]
 
     enroll_path_src = by_spk[spk_a]["enroll"][0]["audio_path"]
     enroll_wav, sr = sf.read(enroll_path_src, dtype="float32")
@@ -749,9 +788,6 @@ def generate_hf_space_examples(
       if w.ndim > 1:
         w = np.mean(w, axis=-1)
       w = w[: int(2.8 * sr)]
-      pk = float(np.max(np.abs(w)))
-      if pk > 1e-4:
-        w = w / pk * 0.85
       win = 400
       n_wins = max(len(w) // win, 1)
       trimmed = w[: n_wins * win].reshape(n_wins, win)
@@ -763,9 +799,10 @@ def generate_hf_space_examples(
       sil = np.tile(room_tone_unit, reps)[:pad_len].astype(np.float32)
       return np.concatenate([sil, w, sil], axis=0)
 
-    if idx == 1:
+    if pattern == "ab":
       conv_wav = np.concatenate([_clip(spk_a, 0), _clip(spk_b, 0)], axis=0)
-    elif idx == 2:
+    elif pattern == "bac":
+      assert spk_c is not None
       conv_wav = np.concatenate(
           [_clip(spk_b, 0), _clip(spk_a, 0), _clip(spk_c, 0)], axis=0
       )
@@ -842,6 +879,26 @@ def generate_hf_space_examples(
     json.dump({"examples": examples_payload}, f, indent=2)
 
 
+def _sanitize_summary_paths(summary: dict[str, Any]) -> dict[str, Any]:
+  """Strips machine-specific directory paths from serialized benchmark JSON."""
+  clean = json.loads(json.dumps(summary))
+  ds = clean.get("dataset", {})
+  if isinstance(ds.get("mls_dir"), str):
+    ds["mls_dir"] = os.path.basename(os.path.normpath(ds["mls_dir"]))
+  for m_entry in clean.get("models", {}).values():
+    art = m_entry.get("artifacts", {})
+    for path_key in (
+        "weights_path",
+        "safetensors_path",
+        "config_path",
+        "fp32_tflite_path",
+        "quant_tflite_path",
+    ):
+      if isinstance(art.get(path_key), str):
+        art[path_key] = os.path.basename(art[path_key])
+  return clean
+
+
 def package_all_models(
     source_models_dir: str,
     target_pretrained_dir: str,
@@ -849,14 +906,17 @@ def package_all_models(
   """Packages all 13 models into `pretrained_models/<model_id>/`."""
   summary_path = os.path.join(source_models_dir, "benchmark_summary.json")
   with open(summary_path, "r", encoding="utf-8") as f:
-    summary = json.load(f)
+    raw_summary = json.load(f)
+  summary = _sanitize_summary_paths(raw_summary)
 
   subspace_src = os.path.join(source_models_dir, "speaker_subspace.npz")
   os.makedirs(target_pretrained_dir, exist_ok=True)
-  shutil.copyfile(
-      summary_path,
+  with open(
       os.path.join(target_pretrained_dir, "benchmark_summary.json"),
-  )
+      "w",
+      encoding="utf-8",
+  ) as sf_out:
+    json.dump(summary, sf_out, indent=2)
 
   for model_id, meta in HF_MODEL_MAP.items():
     if model_id not in summary["models"]:
@@ -920,8 +980,8 @@ def upload_to_huggingface(
         repo_type="model",
         folder_path=folder,
         commit_message=(
-            f"Update {meta['title']} v0.2.1 checkpoints, stateful TFLite "
-            "models, and 8-language unseen-speaker metrics"
+            f"Update {meta['title']} v0.2.2 model card, sanitized metrics, "
+            "and training transparency documentation"
         ),
     )
 
@@ -940,7 +1000,9 @@ def upload_to_huggingface(
       repo_type="space",
       folder_path=hf_space_dir,
       commit_message=(
-          "Update Personal VAD 1.0 & 2.0 interactive demo Space (v0.2.1)"
+          "Update Personal VAD 1.0 & 2.0 interactive demo Space (v0.2.2): "
+          "fix JS pre-emphasis/Mel parity, raw-amplitude multilingual presets, "
+          "and dynamic gating"
       ),
   )
   print("All Hugging Face models and Space uploaded successfully.")
@@ -957,12 +1019,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
       "--benchmark_dir",
       dest="source_models_dir",
       type=str,
-      default="/usr/local/google/home/quanw/Data/pvad_MLS_Watch_models",
+      default="./outputs/pvad_mls_models",
   )
   parser.add_argument(
       "--mls_dir",
       type=str,
-      default="/usr/local/google/home/quanw/Data/multilingual_librispeech",
+      default="./data/multilingual_librispeech",
   )
   parser.add_argument(
       "--pretrained_dir",

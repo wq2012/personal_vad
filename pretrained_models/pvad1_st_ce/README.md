@@ -57,6 +57,11 @@ To keep this open-source reproduction completely self-contained in pure TensorFl
 2. **256-D Regularized LDA + WCCN + PCA Projection**: Applies Z-score standardization, projects onto a full-rank 256-D discriminative subspace fitted via regularized Linear Discriminant Analysis (LDA), Within-Class Covariance Normalization (WCCN), and orthogonal PCA completion on the 98 training speakers, adds a fixed positive-cone offset on coordinate 255, and L2-normalizes the resulting vector (`||e||_2 = 1`).
 3. **Unseen-Speaker Verification Accuracy**: On the **16 unseen development speakers** (`192` utterances), `speaker_subspace.npz` achieves an open-set speaker verification **ROC-AUC of `0.9579`**, and on the **40 held-out unseen test speakers** (`480` utterances across 8 languages), it achieves a **ROC-AUC of `0.9449`** (mean positive cosine similarity `0.5424` vs. negative `-0.0166`). Users may also pass any external 256-D L2-normalized neural d-vector directly to `PersonalVadModel` or `PersonalVadInferenceEngine`.
 
+## Training & Evaluation Transparency
+
+- **Training Utterance Preprocessing**: Each training and evaluation utterance is trimmed to at most `1.45 s` with `0.12 s` natural room-tone boundary margins, and reference binary VAD frame labels are computed on the clean reference audio via vocal-band log-Mel energy + spectral variance thresholding with morphological hang-over smoothing (rather than proprietary ASR forced alignment).
+- **Linear-Subspace Warm-Start Initialization**: To converge effectively from pure log-Mel features across `98` training speakers without a pretrained 4.88M-parameter neural speaker encoder, `personal_vad.cli.train` uses `warm_start_speaker_conditioning()` to initialize speaker-conditioning layers from training-split-only linear ridge projections (`w_x_v1`, `w_x_v2`, `w_e_32` stored in `speaker_subspace.npz`), followed by full end-to-end `Adam` optimization (`lr = 2.5e-3`, `8` epochs over clean + synthetic MTR counterfactual multi-target mixtures). Personal VAD 2.0 architectures use `film_apply_residual = False` and, for Speaker Pre-Net variants (`E2`, `E3`, `E5`), an auxiliary frame-level cosine-alignment MSE loss (`weight = 0.8`, target `+0.85` on `tss` frames and `-0.35` on `ntss` frames).
+
 ## Quickstart Usage
 
 ### 1. High-Level Audio Inference (`personal_vad.load_pretrained`)

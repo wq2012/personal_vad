@@ -291,7 +291,10 @@ def build_gradio_interface() -> gr.Blocks:
         "using a self-contained open-set regularized LDA+WCCN+PCA speaker "
         "subspace extractor (`speaker_subspace.npz`) trained from scratch on "
         "the 98 MLS training speakers (`0.9579` ROC-AUC on 16 unseen dev "
-        "speakers and `0.9449` ROC-AUC on 40 unseen test speakers)."
+        "speakers and `0.9449` ROC-AUC on 40 unseen test speakers), and "
+        "speaker-conditioning layers are warm-started from training-split-only "
+        "linear ridge projections (`warm_start_speaker_conditioning()`) prior "
+        "to full end-to-end Adam optimization."
     )
     with gr.Row():
       with gr.Column(scale=1):
