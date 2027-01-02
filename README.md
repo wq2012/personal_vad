@@ -258,7 +258,7 @@ Average Precision (AP) and micro-averaged mean Average Precision (`mAP`) on
 concatenated LibriSpeech test utterances (clean vs. multistyle training `MTR`
 room reverberation + noise):
 
-| Method | Loss | Without MTR `tss` | Without MTR `ns` | Without MTR `ntss` | Without MTR `mAP` | With MTR `tss` | With MTR `ns` | With MTR `ntss` | With MTR `mAP` | Parameters |
+| Method | Loss | Without MTR `tss` ⬆️ | Without MTR `ns` ⬆️ | Without MTR `ntss` ⬆️ | Without MTR `mAP` ⬆️ | With MTR `tss` ⬆️ | With MTR `ns` ⬆️ | With MTR `ntss` ⬆️ | With MTR `mAP` ⬆️ | Parameters ⬇️ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **SC (baseline)** | N/A | 0.886 | 0.970 | 0.872 | 0.900 | 0.777 | 0.908 | 0.768 | 0.801 | 4.88M (SV) + 0.06M (VAD) |
 | **ST** | CE | 0.956 | 0.968 | 0.956 | 0.957 | 0.905 | 0.885 | 0.905 | 0.901 | 4.88M (SV) + 0.06M (PVAD) |
@@ -269,7 +269,7 @@ room reverberation + noise):
 Standard VAD task evaluation on non-concatenated LibriSpeech test utterances
 ([arXiv:1908.04284](https://arxiv.org/pdf/1908.04284), Table 2):
 
-| Method | Loss | Without MTR Speech (`s`) AP | Without MTR Non-Speech (`ns`) AP | With MTR Speech (`s`) AP | With MTR Non-Speech (`ns`) AP |
+| Method | Loss | Without MTR Speech (`s`) AP ⬆️ | Without MTR Non-Speech (`ns`) AP ⬆️ | With MTR Speech (`s`) AP ⬆️ | With MTR Non-Speech (`ns`) AP ⬆️ |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Standard VAD** | CE | 0.992 | 0.975 | 0.975 | 0.918 |
 | **Personal VAD (ET)** | CE | 0.991 | 0.965 | 0.979 | 0.893 |
@@ -281,7 +281,7 @@ Downstream streaming ASR Word Error Rate (`WER %`), model size, and FLOPs on
 internal vendor-collected Speech Query (`Non-Concat` and `Concat`) and Voice
 Search (`VS`) test sets:
 
-| Exp | Model Architecture | Enrolled Non-Concat WER (%) | Enrolled Concat WER (%) | Enrollment-Less VS WER (%) | Enrollment-Less Non-Concat WER (%) | Size (MB) | FLOPs (M) |
+| Exp | Model Architecture | Enrolled Non-Concat WER (%) ⬇️ | Enrolled Concat WER (%) ⬇️ | Enrollment-Less VS WER (%) ⬇️ | Enrollment-Less Non-Concat WER (%) ⬇️ | Size (MB) ⬇️ | FLOPs (M) ⬇️ |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **B1** | LSTM Standard VAD | N/A | N/A | 7.2 | 11.5 | 1.5 | 3.41 |
 | **B2** | Conformer Standard VAD | N/A | N/A | 6.9 | 10.1 | 0.7 | 8.77 |
@@ -326,7 +326,7 @@ Every model repository on Hugging Face Hub includes:
 
 #### A. Personal VAD 1.0 Open-Source Pretrained Models (`120,240` Concat Frames / `343` Mixtures)
 
-| Hugging Face Repository | Arch | Loss | Params | INT8 `.tflite` | Clean Concat `tss` AP | Clean Concat `ns` AP | Clean Concat `ntss` AP | Clean Concat `mAP` (95% Cluster CI) | MTR Concat `mAP` (95% Cluster CI) | INT8 `.tflite` `mAP` |
+| Hugging Face Repository | Arch | Loss | Params ⬇️ | INT8 `.tflite` ⬇️ | Clean Concat `tss` AP ⬆️ | Clean Concat `ns` AP ⬆️ | Clean Concat `ntss` AP ⬆️ | Clean Concat `mAP` (95% Cluster CI) ⬆️ | MTR Concat `mAP` (95% Cluster CI) ⬆️ | INT8 `.tflite` `mAP` ⬆️ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | [`wq2012/personal-vad-v1-sc`](https://huggingface.co/wq2012/personal-vad-v1-sc) | `SC` | CE | 64,194 | 199.4 KB | 0.7974 | 0.9072 | 0.8303 | 0.8422 (`[0.8279, 0.8559]`) | 0.6303 (`[0.6106, 0.6513]`) | 0.8422 |
 | [`wq2012/personal-vad-v1-st-ce`](https://huggingface.co/wq2012/personal-vad-v1-st-ce) | `ST` | CE | 64,515 | 200.4 KB | 0.8549 | **0.9144** | 0.8804 | 0.8826 (`[0.8695, 0.8954]`) | 0.6883 (`[0.6684, 0.7087]`) | 0.8827 |
@@ -349,7 +349,7 @@ Non-Concat Standard VAD Speech AP (`0.9473 -> 0.9644`), and Concat Standard VAD
 
 #### B. Personal VAD 2.0 Open-Source Pretrained Models (`40,320` Concat Frames / `20,160` Non-Concat Frames)
 
-| Hugging Face Repository | Exp | Backbone & Conditioning | Params | INT8 `.tflite` | Non-Concat `mAP` | Clean Concat `tss` AP | Clean Concat `ns` AP | Clean Concat `ntss` AP | Clean Concat `mAP` (95% Cluster CI) | MTR Concat `mAP` | INT8 `.tflite` Concat `mAP` |
+| Hugging Face Repository | Exp | Backbone & Conditioning | Params ⬇️ | INT8 `.tflite` ⬇️ | Non-Concat `mAP` ⬆️ | Clean Concat `tss` AP ⬆️ | Clean Concat `ns` AP ⬆️ | Clean Concat `ntss` AP ⬆️ | Clean Concat `mAP` (95% Cluster CI) ⬆️ | MTR Concat `mAP` ⬆️ | INT8 `.tflite` Concat `mAP` ⬆️ |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | [`wq2012/personal-vad-v2-lstm-concat`](https://huggingface.co/wq2012/personal-vad-v2-lstm-concat) | **B0** | 3L LSTM (256d) + Input Concat | 1,775,107 | 2012.2 KB | 0.6911 | 0.4976 | 0.9227 | 0.5322 | 0.7037 (`[0.6904, 0.7161]`) | 0.5420 | 0.7036 |
 | [`wq2012/personal-vad-v2-conformer-concat`](https://huggingface.co/wq2012/personal-vad-v2-conformer-concat) | **E0** | 4L Conformer (64d) + Input Concat | 699,907 | 881.0 KB | 0.7640 | 0.5960 | **0.9593** | 0.6876 | 0.7865 (`[0.7706, 0.8025]`) | 0.6866 | 0.7857 |
@@ -407,7 +407,7 @@ AP and micro-averaged `mAP` (whereas Paper 2 reported downstream streaming ASR
 
 #### C. Standard VAD Baselines & Enrollment-Less Fallback Evaluation (`e_target = 0`, Algorithm 1)
 
-| Hugging Face Repository | Exp | Evaluation Mode | Params | INT8 `.tflite` | Non-Concat `mAP` | Concat Speech AP | Concat Silence (`ns`) AP | Concat `mAP` (95% Cluster CI) | INT8 `.tflite` Concat `mAP` |
+| Hugging Face Repository | Exp | Evaluation Mode | Params ⬇️ | INT8 `.tflite` ⬇️ | Non-Concat `mAP` ⬆️ | Concat Speech AP ⬆️ | Concat Silence (`ns`) AP ⬆️ | Concat `mAP` (95% Cluster CI) ⬆️ | INT8 `.tflite` Concat `mAP` ⬆️ |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | [`wq2012/personal-vad-v2-lstm-std-vad`](https://huggingface.co/wq2012/personal-vad-v2-lstm-std-vad) | **B1** | Dedicated 3L LSTM Standard VAD | 1,709,314 | 1945.4 KB | 0.9634 | 0.9770 | 0.9071 | 0.9615 (`[0.9580, 0.9647]`) | 0.9616 |
 | [`wq2012/personal-vad-v2-conformer-std-vad`](https://huggingface.co/wq2012/personal-vad-v2-conformer-std-vad) | **B2** | Dedicated 4L Conformer Standard VAD | 683,458 | 863.2 KB | **0.9753** | **0.9852** | 0.9299 | **0.9725** (`[0.9694, 0.9752]`) | **0.9726** |
@@ -429,7 +429,7 @@ dedicated Conformer Standard VAD `B2` (`0.9725`) with a single unified model.
 Micro-averaged `mAP` (and `tss` AP) on the Concatenated Multi-Speaker Test Set
 broken down by language (`de`, `en`, `es`, `fr`, `it`, `nl`, `pl`, `pt`):
 
-| Language | Unseen Test Speakers | Eval Mixtures | `pvad1_sc_baseline` `mAP` | `pvad1_st_ce` `mAP` | `pvad1_set_ce` `mAP` (`tss` AP) | `pvad1_et_wpl` `mAP` (`tss` AP) | `pvad2_e3` `mAP` (`tss` AP) | `pvad2_e5` Enrolled `mAP` |
+| Language | Unseen Test Speakers | Eval Mixtures | `pvad1_sc_baseline` `mAP` ⬆️ | `pvad1_st_ce` `mAP` ⬆️ | `pvad1_set_ce` `mAP` (`tss` AP) ⬆️ | `pvad1_et_wpl` `mAP` (`tss` AP) ⬆️ | `pvad2_e3` `mAP` (`tss` AP) ⬆️ | `pvad2_e5` Enrolled `mAP` ⬆️ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **German (`de`)** | 5 | 42 | 0.7961 | 0.8191 | **0.8846** (0.8898) | 0.8173 (0.8476) | 0.8531 (0.8493) | 0.6937 |
 | **English (`en`)** | 6 | 54 | 0.7635 | 0.8459 | 0.8368 (0.8243) | 0.8092 (0.8082) | **0.8499** (0.7864) | 0.7707 |
