@@ -250,6 +250,14 @@ python3 scripts/inference.py \
 
 ## Pretrained Models on Hugging Face Hub (`wq2012`) & Benchmark Results
 
+**Metrics Guide** (`⬆️` higher is better, `⬇️` lower is better):
+- **`tss` / `ns` / `ntss` AP ⬆️**: Frame-level **Average Precision** (area under the precision-recall curve, in `[0, 1]`) for the three Personal VAD classes — **`tss`** (*target speaker speech*), **`ns`** (*non-speech / silence*), and **`ntss`** (*non-target speaker speech*). In standard 2-class VAD tables, **`s`** = any speech and **`ns`** = silence.
+- **`mAP` ⬆️**: Micro-averaged **mean Average Precision** across all three classes (`tss`, `ns`, `ntss`) jointly. Parenthetical `[low, high]` denotes the 95% utterance-cluster bootstrap confidence interval.
+- **`Clean` vs. `MTR`**: Clean audio vs. **Multistyle Training (`MTR`)** augmented with room reverberation and background noise.
+- **`Concat` vs. `Non-Concat`**: **Concat** = multi-speaker concatenated utterances containing both target and interfering speakers (tests speaker discrimination); **Non-Concat** = single-speaker utterances (tests standard VAD preservation).
+- **`WER (%) ⬇️` (`Enrolled` vs. `Enrollment-Less VS`)**: Original Paper 2 downstream streaming ASR **Word Error Rate** on Speech Query (`Non-Concat`/`Concat`) and Voice Search (**VS**) when a target speaker embedding is provided (`Enrolled`) vs. omitted (`Enrollment-Less`, `e_target = 0`).
+- **`Params ⬇️` / `INT8 .tflite ⬇️` / `FLOPs (M) ⬇️`**: Parameter count, 8-bit stateful TensorFlow Lite binary size (KB or MB), and per-frame multiply-accumulate complexity (millions of FLOPs).
+
 ### 1. Original Paper Reference Benchmarks
 
 #### Personal VAD 1.0 Reference Results ([arXiv:1908.04284](https://arxiv.org/pdf/1908.04284), Table 1 & Table 2)
